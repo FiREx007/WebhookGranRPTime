@@ -500,8 +500,6 @@
 
       const THEME_KEY = 'grandRpTheme';
       const CUSTOM_KEY = 'grandRpCustomTheme';
-      const TZ_KEY = 'grandRpTimezone';
-      const TZ_CHOSEN_KEY = 'grandRpTimezoneChosen';
       const LITE_KEY = 'grandRpLiteMode';
       const FORMAT_KEY = 'grandRpTimeFormat';
       const ALERTS_KEY = 'grandRpDiscordAlerts';
@@ -736,16 +734,38 @@
         return 'UTC';
       }
 
+      // Fallback label from the IANA zone itself, e.g. "Asia/Calcutta" -> "Calcutta",
+      // used only until (or unless) we get a real city name from geolocation.
+      function friendlyTzLabel(tz) {
+        const last = tz.split('/').pop() || tz;
+        return last.replace(/_/g, ' ');
+      }
+
       function updateTzUI() {
         irlTzAbbr.textContent = getTzOffsetLabel(userTimezone);
-        irlTzBadge.textContent = userTimezone;
+        irlTzBadge.textContent = friendlyTzLabel(userTimezone);
       }
 
       // The IRL clock always just uses the visitor's own detected
-      // timezone — no button, no modal, nothing to choose.
+      // timezone — no button, no modal, nothing to choose, nothing saved.
       function loadTimezone() {
         userTimezone = detectedTimezone;
         updateTzUI();
+      }
+
+      // Show the visitor's actual city (e.g. "Jaipur") via IP-based lookup —
+      // no browser permission prompt, nothing saved anywhere. If the lookup
+      // fails or is unreachable, the timezone-based label from updateTzUI()
+      // above stays as-is.
+      async function tryShowRealCityName() {
+        try {
+          const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.city) irlTzBadge.textContent = data.city;
+        } catch (e) {
+          // Unreachable/blocked/rate-limited — keep the timezone-based label.
+        }
       }
 
       function detectBrowserTimezone() {
@@ -1061,6 +1081,7 @@
         loadTheme();
         detectBrowserTimezone();
         loadTimezone();
+        tryShowRealCityName();
         initTabs();
         loadAlerts();
         
