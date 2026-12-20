@@ -449,11 +449,11 @@
         </div>
         <div class="clock-card">
           <div class="clock-label">
-            <span>🎮 GRAND RP</span><span>SERVER CLOCK</span>
+            <span>🎮 GRAND RP</span><span>SERVER CLOCK (GLOBAL)</span>
           </div>
           <div class="clock-time" id="grandClock">07:47:42</div>
           <div class="clock-sub">
-            <span>Live Conversion</span><span class="tz-badge" id="offsetTag">−04:30</span>
+            <span>Same for every player</span><span class="tz-badge" id="offsetTag">UTC−00:01</span>
           </div>
         </div>
       </div>
@@ -463,7 +463,7 @@
         <span class="rp-example" id="exampleGrand">07:48</span>
         <span style="color:#6a7fa0; font-size:0.8rem; margin-left:8px;">Grand RP</span>
       </div>
-      <div class="footer-note">Grand RP server clock · calculated live from IRL time</div>
+      <div class="footer-note">Grand RP server clock · same moment worldwide, calculated from UTC</div>
     </div>
 
     <!-- TAB 2: DISCORD ALERTS -->
@@ -527,8 +527,13 @@
 
   <script>
     (function() {
-      const DEFAULT_OFFSET_MINUTES = 270;
-      const STORAGE_KEY = 'grandRpOffsetMinutes_v2';
+      // --- GRAND RP GLOBAL CLOCK ---
+      // Grand RP's server clock is the SAME for every player on earth, so it
+      // must be derived from UTC (a universal reference), never from each
+      // visitor's own local time. This offset is calibrated so that right
+      // now (UTC) the Grand RP clock reads 09:17.
+      const GRAND_RP_UTC_OFFSET_MINUTES = 1439; // (-1 min from UTC, mod 1440)
+
       const THEME_KEY = 'grandRpTheme';
       const CUSTOM_KEY = 'grandRpCustomTheme';
       const TZ_KEY = 'grandRpTimezone';
@@ -585,7 +590,6 @@
       const activeAlertsList = document.getElementById('activeAlertsList');
 
       // --- STATE ---
-      let offsetMinutes = DEFAULT_OFFSET_MINUTES;
       let currentTheme = 'nebula';
       let userTimezone = 'Asia/Kolkata';
       let detectedTimezone = 'Asia/Kolkata';
@@ -647,11 +651,6 @@
       function hideIntro() {
         if (introOverlay.classList.contains('hide')) return;
         introOverlay.classList.add('hide');
-        let tzAlreadyChosen = false;
-        try { tzAlreadyChosen = localStorage.getItem(TZ_CHOSEN_KEY) === '1'; } catch(e) {}
-        if (!tzAlreadyChosen) {
-          setTimeout(() => { updateAutoDetectBanner(); tzModal.classList.add('show'); }, 800);
-        }
         setTimeout(() => {
           introOverlay.style.display = 'none';
           try { introVideo.pause(); } catch(e) {}
@@ -661,11 +660,6 @@
       function initIntro() {
         if (liteMode) {
           introOverlay.style.display = 'none';
-          let tzAlreadyChosen = false;
-          try { tzAlreadyChosen = localStorage.getItem(TZ_CHOSEN_KEY) === '1'; } catch(e) {}
-          if (!tzAlreadyChosen) {
-            setTimeout(() => { updateAutoDetectBanner(); tzModal.classList.add('show'); }, 400);
-          }
           return;
         }
         try { introVideo.currentTime = 0; } catch(e) {}
@@ -778,7 +772,18 @@
       }
 
       function loadTimezone() {
-        try { const saved = localStorage.getItem(TZ_KEY); if (saved && TZ_LABELS[saved]) userTimezone = saved; } catch(e) {}
+        try {
+          const saved = localStorage.getItem(TZ_KEY);
+          const chosen = localStorage.getItem(TZ_CHOSEN_KEY) === '1';
+          if (chosen && saved && TZ_LABELS[saved]) {
+            userTimezone = saved;
+          } else {
+            // First visit (or nothing saved yet): use the auto-detected
+            // timezone right away, no modal asking the user to pick one.
+            userTimezone = detectedTimezone;
+            try { localStorage.setItem(TZ_KEY, userTimezone); localStorage.setItem(TZ_CHOSEN_KEY, '1'); } catch(e) {}
+          }
+        } catch(e) {}
         tzSelect.value = userTimezone; updateTzUI();
       }
 
@@ -843,21 +848,17 @@
       }
 
       // --- TIME LOGIC ---
-      function loadOffsetFromStorage() {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved !== null) {
-            const parsed = parseInt(saved, 10);
-            offsetMinutes = (!isNaN(parsed) && parsed >= 0 && parsed <= 1439) ? parsed : DEFAULT_OFFSET_MINUTES;
-          } else offsetMinutes = DEFAULT_OFFSET_MINUTES;
-        } catch (e) { offsetMinutes = DEFAULT_OFFSET_MINUTES; }
-      }
-
       function updateOffsetLabels() {
-        const h = Math.floor(offsetMinutes / 60), m = offsetMinutes % 60;
-        offsetTagEl.textContent = `−${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        const total = ((GRAND_RP_UTC_OFFSET_MINUTES % 1440) + 1440) % 1440;
+        // Represent as a signed offset from UTC for display (e.g. -1 min -> "UTC-00:01")
+        const signedMinutes = total > 720 ? total - 1440 : total;
+        const sign = signedMinutes < 0 ? '−' : '+';
+        const abs = Math.abs(signedMinutes);
+        const h = Math.floor(abs / 60), m = abs % 60;
+        offsetTagEl.textContent = `UTC${sign}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
       }
 
+      // Visitor's own local time (used only for the IRL clock, display-side)
       function getIrlTimeParts() {
         const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: userTimezone, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', year: 'numeric', month: '2-digit', day: '2-digit' });
         const parts = formatter.formatToParts(new Date());
@@ -865,6 +866,20 @@
         return {
           hours: parseInt(map.hour, 10), minutes: parseInt(map.minute, 10), seconds: parseInt(map.second, 10),
           dateObj: new Date(parseInt(map.year, 10), parseInt(map.month, 10) - 1, parseInt(map.day, 10))
+        };
+      }
+
+      // Grand RP's server clock: ALWAYS derived from UTC, so it's identical
+      // for every visitor regardless of their timezone.
+      function getGrandRpTimeParts() {
+        const now = new Date();
+        const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+        const utcSeconds = now.getUTCSeconds();
+        const grandMinutes = ((utcMinutes + GRAND_RP_UTC_OFFSET_MINUTES) % 1440 + 1440) % 1440;
+        return {
+          hours: Math.floor(grandMinutes / 60),
+          minutes: grandMinutes % 60,
+          seconds: utcSeconds
         };
       }
 
@@ -877,21 +892,18 @@
 
       function formatTimeShort(h, m) { return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
       function formatDate(dateObj) { return dateObj.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' }); }
-      function irlMinutesToGrandRpMinutes(irlMinutes, offset) { return ((irlMinutes - offset) % 1440 + 1440) % 1440; }
 
       function updateClocks() {
         const irl = getIrlTimeParts();
-        const irlMins = irl.hours * 60 + irl.minutes;
-        const grandMins = irlMinutesToGrandRpMinutes(irlMins, offsetMinutes);
-        const grandH = Math.floor(grandMins / 60), grandM = grandMins % 60;
+        const grand = getGrandRpTimeParts();
 
         irlClockEl.innerHTML = formatIrlTime(irl.hours, irl.minutes, irl.seconds);
         irlDateEl.textContent = formatDate(irl.dateObj);
-        grandClockEl.textContent = `${String(grandH).padStart(2, '0')}:${String(grandM).padStart(2, '0')}:${String(irl.seconds).padStart(2, '0')}`;
+        grandClockEl.textContent = `${String(grand.hours).padStart(2, '0')}:${String(grand.minutes).padStart(2, '0')}:${String(grand.seconds).padStart(2, '0')}`;
         exampleIrlEl.textContent = formatTimeShort(irl.hours, irl.minutes);
-        exampleGrandEl.textContent = formatTimeShort(grandH, grandM);
-        
-        checkAlerts(irl, grandH, grandM);
+        exampleGrandEl.textContent = formatTimeShort(grand.hours, grand.minutes);
+
+        checkAlerts(irl, grand.hours, grand.minutes, grand.seconds);
       }
 
       function createParticles() {
@@ -1058,7 +1070,7 @@
         });
       }
 
-      function checkAlerts(irlTime, grandH, grandM) {
+      function checkAlerts(irlTime, grandH, grandM, grandS) {
         if (activeAlerts.length === 0) return;
         
         const irlStr = `${String(irlTime.hours).padStart(2, '0')}:${String(irlTime.minutes).padStart(2, '0')}`;
@@ -1074,7 +1086,9 @@
           const isTarget = (alert.type === 'irl' && irlStr === alert.time) || 
                            (alert.type === 'ingame' && grandStr === alert.time);
 
-          if (isTarget && irlTime.seconds === 0) {
+          // Use <= 1s window so a throttled/backgrounded tab (which can
+          // skip a tick) still catches the alert instead of missing it.
+          if (isTarget && grandS <= 1) {
             // Trigger!
             alert.triggered = true;
             changed = true;
@@ -1095,11 +1109,10 @@
         initLiteMode();
         initFormatToggle();
         initVideoBackground();
-        loadOffsetFromStorage();
         updateOffsetLabels();
         loadTheme();
-        loadTimezone();
         detectBrowserTimezone();
+        loadTimezone();
         initTabs();
         loadAlerts();
         
