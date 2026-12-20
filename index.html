@@ -118,7 +118,8 @@
     /* CREDITS */
     .video-credit { position: fixed; bottom: 16px; left: 18px; z-index: 5; font-size: 0.72rem; letter-spacing: 1.8px; text-transform: uppercase; color: rgba(200, 215, 255, 0.6); background: rgba(0, 0, 0, 0.42); padding: 0.4rem 1rem; border-radius: 100px; border: 1px solid var(--card-border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; font-weight: 600; transition: border-color 0.3s ease; box-shadow: 0 0 20px color-mix(in srgb, var(--accent-1) 18%, transparent); }
     .video-credit .gradient-anim { font-weight: 800; letter-spacing: 2px; }
-    .made-by-tag { position: fixed; top: 18px; right: 20px; z-index: 5; font-size: 1.05rem; letter-spacing: 1px; color: rgba(220, 230, 255, 0.9); background: linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 25%, rgba(0, 0, 0, 0.65)), color-mix(in srgb, var(--accent-3) 25%, rgba(0, 0, 0, 0.65))); padding: 0.5rem 1.2rem; border-radius: 100px; border: 1px solid color-mix(in srgb, var(--accent-1) 45%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 0 25px color-mix(in srgb, var(--accent-1) 30%, transparent), 0 0 0 1px rgba(255, 255, 255, 0.06) inset; pointer-events: none; display: flex; align-items: center; gap: 8px; }
+    .made-by-tag { position: fixed; top: 18px; right: 20px; z-index: 5; font-size: 1.05rem; letter-spacing: 1px; color: rgba(220, 230, 255, 0.9); background: linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 25%, rgba(0, 0, 0, 0.65)), color-mix(in srgb, var(--accent-3) 25%, rgba(0, 0, 0, 0.65))); padding: 0.5rem 1.2rem; border-radius: 100px; border: 1px solid color-mix(in srgb, var(--accent-1) 45%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 0 25px color-mix(in srgb, var(--accent-1) 30%, transparent), 0 0 0 1px rgba(255, 255, 255, 0.06) inset; pointer-events: auto; display: flex; align-items: center; gap: 8px; transition: transform 0.2s ease, box-shadow 0.3s ease; }
+    .made-by-tag:hover { transform: translateY(-1px); box-shadow: 0 0 35px color-mix(in srgb, var(--accent-1) 45%, transparent), 0 0 0 1px rgba(255, 255, 255, 0.1) inset; }
     .made-by-tag .made-by-label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: rgba(200, 215, 255, 0.75); font-weight: 600; font-family: 'Inter', sans-serif; }
     .made-by-tag .ninja-font { font-family: 'UnifrakturCook', 'Pirata One', 'Old English Text MT', serif; font-weight: 700; font-size: 1.35rem; line-height: 1; letter-spacing: 0.5px; padding-bottom: 2px; }
 
@@ -328,10 +329,10 @@
     <div class="intro-skip" id="introSkipHint">Tap / Press Space to Skip</div>
   </div>
 
-  <div class="made-by-tag">
+  <a class="made-by-tag" href="https://discord.com/users/1396445762526908507" target="_blank" rel="noopener noreferrer" style="text-decoration:none; pointer-events:auto; cursor:pointer;">
     <span class="made-by-label">Made by</span>
     <span class="ninja-font gradient-anim">Ninja Flexx !</span>
-  </div>
+  </a>
 
   <div class="video-credit">BG Video → <span class="gradient-anim">GrandRP</span></div>
 
@@ -1083,4 +1084,4 @@
     })();
   </script>
 </body>
-</html>s
+</html>
