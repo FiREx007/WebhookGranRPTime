@@ -549,6 +549,27 @@
       let is12Hour = false;
       let activeAlerts = [];
 
+      // Correction (ms) between this device's own clock and real network
+      // time. Some devices run a minute or two fast/slow, which would
+      // otherwise make the "same for everyone" Grand RP clock look wrong
+      // on that one device. We measure the gap once (and resync
+      // periodically) instead of trusting each device's clock blindly.
+      let clockSkewMs = 0;
+
+      function now() { return new Date(Date.now() + clockSkewMs); }
+
+      async function syncNetworkTime() {
+        try {
+          const res = await fetch('https://worldtimeapi.org/api/timezone/Etc/UTC', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const serverMs = new Date(data.utc_datetime).getTime();
+          if (!isNaN(serverMs)) clockSkewMs = serverMs - Date.now();
+        } catch (e) {
+          // Offline or blocked: fall back to the device's own clock.
+        }
+      }
+
       function initLiteMode() {
         let saved = null;
         try { saved = localStorage.getItem(LITE_KEY); } catch(e) {}
@@ -784,7 +805,7 @@
       // Visitor's own local time (used only for the IRL clock, display-side)
       function getIrlTimeParts() {
         const formatter = new Intl.DateTimeFormat('en-GB', { timeZone: userTimezone, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', year: 'numeric', month: '2-digit', day: '2-digit' });
-        const parts = formatter.formatToParts(new Date());
+        const parts = formatter.formatToParts(now());
         const map = {}; parts.forEach(p => { if (p.type !== 'literal') map[p.type] = p.value; });
         return {
           hours: parseInt(map.hour, 10), minutes: parseInt(map.minute, 10), seconds: parseInt(map.second, 10),
@@ -795,9 +816,9 @@
       // Grand RP's server clock: ALWAYS derived from UTC, so it's identical
       // for every visitor regardless of their timezone.
       function getGrandRpTimeParts() {
-        const now = new Date();
-        const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-        const utcSeconds = now.getUTCSeconds();
+        const n = now();
+        const utcMinutes = n.getUTCHours() * 60 + n.getUTCMinutes();
+        const utcSeconds = n.getUTCSeconds();
         const grandMinutes = ((utcMinutes + GRAND_RP_UTC_OFFSET_MINUTES) % 1440 + 1440) % 1440;
         return {
           hours: Math.floor(grandMinutes / 60),
@@ -1043,6 +1064,11 @@
         updateClocks();
         setInterval(updateClocks, 1000);
 
+        // Correct for any device clock drift, then refresh immediately
+        // and every 10 minutes after that.
+        syncNetworkTime().then(updateClocks);
+        setInterval(() => { syncNetworkTime().then(updateClocks); }, 10 * 60 * 1000);
+
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) {
             updateClocks();
@@ -1057,4 +1083,4 @@
     })();
   </script>
 </body>
-</html>
+</html>s
