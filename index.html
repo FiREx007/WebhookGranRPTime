@@ -335,43 +335,6 @@
 
   <div class="video-credit">BG Video → <span class="gradient-anim">GrandRP</span></div>
 
-  <div class="tz-modal" id="tzModal">
-    <div class="tz-modal-card">
-      <div class="tz-modal-icon">🌍</div>
-      <div class="tz-modal-title">Choose Your Timezone</div>
-      <div class="tz-modal-sub">Which timezone should IRL time display in?</div>
-      <div class="auto-detect-banner">
-        <div class="auto-detect-label"><span>🛰️ AUTO-DETECTED</span><span class="badge-auto">FAST</span></div>
-        <div class="auto-detect-time" id="autoDetectTime">--:--:--</div>
-        <div class="auto-detect-tz" id="autoDetectTz">Detecting your timezone…</div>
-      </div>
-      <div class="tz-btn-row">
-        <button class="tz-modal-btn auto" id="tzAutoConfirm">CONTINUE WITH AUTO-DETECTED</button>
-        <select id="tzSelect">
-          <option value="Asia/Kolkata">IST — Asia/Kolkata (UTC+5:30)</option>
-          <option value="UTC">UTC — Coordinated Universal Time</option>
-          <option value="America/New_York">EST — New York (UTC−5/−4)</option>
-          <option value="America/Chicago">CST — Chicago (UTC−6/−5)</option>
-          <option value="America/Denver">MST — Denver (UTC−7/−6)</option>
-          <option value="America/Los_Angeles">PST — Los Angeles (UTC−8/−7)</option>
-          <option value="America/Sao_Paulo">BRT — São Paulo (UTC−3)</option>
-          <option value="Europe/London">GMT/BST — London</option>
-          <option value="Europe/Paris">CET — Paris (UTC+1/+2)</option>
-          <option value="Europe/Moscow">MSK — Moscow (UTC+3)</option>
-          <option value="Asia/Dubai">GST — Dubai (UTC+4)</option>
-          <option value="Asia/Karachi">PKT — Karachi (UTC+5)</option>
-          <option value="Asia/Dhaka">BST — Dhaka (UTC+6)</option>
-          <option value="Asia/Bangkok">ICT — Bangkok (UTC+7)</option>
-          <option value="Asia/Shanghai">CST — Shanghai (UTC+8)</option>
-          <option value="Asia/Tokyo">JST — Tokyo (UTC+9)</option>
-          <option value="Australia/Sydney">AEDT — Sydney (UTC+10/+11)</option>
-          <option value="Pacific/Auckland">NZDT — Auckland (UTC+12/+13)</option>
-        </select>
-        <button class="tz-modal-btn" id="tzConfirm">CONFIRM SELECTION</button>
-      </div>
-    </div>
-  </div>
-
   <div class="bg-layer">
     <div class="bg-sun"></div><div class="bg-horizon"></div>
     <svg class="palm palm-left" viewBox="0 0 200 300"><g fill="#0a0510"><path d="M98 300 Q96 200 100 120 L104 120 Q108 200 106 300 Z"/><path d="M100 130 Q50 110 20 80 Q40 100 100 135 Z"/><path d="M100 130 Q150 110 180 80 Q160 100 100 135 Z"/></g></svg>
@@ -398,9 +361,6 @@
       <div class="header-right">
         <button class="format-btn" id="formatBtn" title="Toggle 12h / 24h format for IRL time">12h</button>
         <button class="perf-btn" id="perfBtn" title="Toggle lite mode for slow devices">⚡</button>
-        <button class="tz-btn" id="tzBtn">
-          <span class="globe">🌍</span><span class="tz-label" id="tzBtnLabel">IST</span>
-        </button>
         <div class="theme-wrap" id="themeWrap">
           <button class="theme-trigger" id="themeTrigger">
             <span class="palette-icon"></span><span>THEME</span><span class="chev">▼</span>
@@ -532,7 +492,7 @@
       // must be derived from UTC (a universal reference), never from each
       // visitor's own local time. This offset is calibrated so that right
       // now (UTC) the Grand RP clock reads 09:17.
-      const GRAND_RP_UTC_OFFSET_MINUTES = 1439; // (-1 min from UTC, mod 1440)
+      const GRAND_RP_UTC_OFFSET_MINUTES = 0; // same as UTC
 
       const THEME_KEY = 'grandRpTheme';
       const CUSTOM_KEY = 'grandRpCustomTheme';
@@ -562,14 +522,6 @@
       const customAccent2 = document.getElementById('customAccent2');
       const customAccent3 = document.getElementById('customAccent3');
       const saveThemeBtn = document.getElementById('saveThemeBtn');
-      const tzBtn = document.getElementById('tzBtn');
-      const tzBtnLabel = document.getElementById('tzBtnLabel');
-      const tzModal = document.getElementById('tzModal');
-      const tzSelect = document.getElementById('tzSelect');
-      const tzConfirm = document.getElementById('tzConfirm');
-      const tzAutoConfirm = document.getElementById('tzAutoConfirm');
-      const autoDetectTime = document.getElementById('autoDetectTime');
-      const autoDetectTz = document.getElementById('autoDetectTz');
       const perfBtn = document.getElementById('perfBtn');
       const formatBtn = document.getElementById('formatBtn');
       const introOverlay = document.getElementById('introOverlay');
@@ -760,52 +712,23 @@
       }
 
       function updateTzUI() {
-        tzBtnLabel.textContent = TZ_LABELS[userTimezone] || userTimezone;
         irlTzAbbr.textContent = getTzOffsetLabel(userTimezone);
         irlTzBadge.textContent = userTimezone;
       }
 
-      function saveTimezone(tz) {
-        userTimezone = tz;
-        try { localStorage.setItem(TZ_KEY, tz); localStorage.setItem(TZ_CHOSEN_KEY, '1'); } catch(e) {}
-        updateTzUI(); updateClocks();
-      }
-
+      // The IRL clock always just uses the visitor's own detected
+      // timezone — no button, no modal, nothing to choose.
       function loadTimezone() {
-        try {
-          const saved = localStorage.getItem(TZ_KEY);
-          const chosen = localStorage.getItem(TZ_CHOSEN_KEY) === '1';
-          if (chosen && saved && TZ_LABELS[saved]) {
-            userTimezone = saved;
-          } else {
-            // First visit (or nothing saved yet): use the auto-detected
-            // timezone right away, no modal asking the user to pick one.
-            userTimezone = detectedTimezone;
-            try { localStorage.setItem(TZ_KEY, userTimezone); localStorage.setItem(TZ_CHOSEN_KEY, '1'); } catch(e) {}
-          }
-        } catch(e) {}
-        tzSelect.value = userTimezone; updateTzUI();
+        userTimezone = detectedTimezone;
+        updateTzUI();
       }
 
       function detectBrowserTimezone() {
         try {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          if (tz && TZ_LABELS[tz]) detectedTimezone = tz;
+          if (tz) detectedTimezone = tz;
         } catch(e) {}
       }
-
-      function updateAutoDetectBanner() {
-        try {
-          const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: detectedTimezone, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          autoDetectTime.textContent = fmt.format(new Date());
-          autoDetectTz.textContent = `${detectedTimezone} · ${TZ_LABELS[detectedTimezone] || detectedTimezone} · ${getTzOffsetLabel(detectedTimezone)}`;
-        } catch(e) { autoDetectTime.textContent = '--:--:--'; }
-      }
-
-      tzBtn.addEventListener('click', (e) => { e.stopPropagation(); updateAutoDetectBanner(); tzModal.classList.add('show'); });
-      tzConfirm.addEventListener('click', () => { saveTimezone(tzSelect.value); tzModal.classList.remove('show'); });
-      tzAutoConfirm.addEventListener('click', () => { saveTimezone(detectedTimezone); tzModal.classList.remove('show'); });
-      setInterval(() => { if (tzModal.classList.contains('show')) updateAutoDetectBanner(); }, 1000);
 
       const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
       const cursorGlow = document.getElementById('cursorGlow');
